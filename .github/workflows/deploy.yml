@@ -7,14 +7,27 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Deploy via SSH
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Upload files to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "package.json,server.js,public/index.html"
+          target: "/opt/wood-cabinet"
+
+      - name: Install and Restart PM2
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
+            mkdir -p /opt/wood-cabinet/public/uploads
             cd /opt/wood-cabinet
-            git pull origin main
             npm install --production
             pm2 restart wood-cabinet || pm2 start server.js --name wood-cabinet
+            pm2 save
