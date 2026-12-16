@@ -1,0 +1,979 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>私人收藏木柜</title>
+  <style>
+    :root {
+      --bg-dark: #0c0805;
+      --gold: #e2b857;
+      --gold-dim: #9c7a2c;
+      --text-main: #f7efe6;
+      --text-sub: #c4b09d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at 50% 0%, #24150c 0%, #080503 85%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      padding: 24px 12px 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    body.unlocked-mode {
+      display: block;
+    }
+
+    /* 实木展柜外框 */
+    .cabinet {
+      width: 100%;
+      max-width: 1160px;
+      min-height: 580px;
+      margin: 0 auto;
+      background: linear-gradient(180deg, #3c2212 0%, #261409 100%);
+      border: 14px solid #1c0e06;
+      border-radius: 18px;
+      box-shadow:
+        0 35px 80px rgba(0, 0, 0, 0.95),
+        inset 0 2px 3px rgba(255, 215, 170, 0.18),
+        inset 0 0 40px rgba(0, 0, 0, 0.8);
+      padding: 22px 22px 32px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* ==================== 紧闭的双开实木柜门（未解锁状态） ==================== */
+    .cabinet-doors {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      transition: opacity 0.5s ease 0.55s, visibility 0.5s ease 0.55s;
+    }
+
+    .cabinet-doors.opened {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .door {
+      flex: 1;
+      height: 100%;
+      background:
+        repeating-linear-gradient(90deg, rgba(0,0,0,0.08) 0px, rgba(0,0,0,0.08) 2px, transparent 2px, transparent 16px),
+        linear-gradient(180deg, #422514 0%, #2b170b 50%, #1f1007 100%);
+      position: relative;
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .door-left {
+      border-right: 3px solid #120803;
+      box-shadow: inset -8px 0 20px rgba(0,0,0,0.6), inset 2px 2px 4px rgba(255,215,175,0.12);
+    }
+
+    .door-right {
+      border-left: 2px solid #4e2d19;
+      box-shadow: inset 8px 0 20px rgba(0,0,0,0.6), inset -2px 2px 4px rgba(255,215,175,0.12);
+    }
+
+    /* 柜门上的雕花内框装饰 */
+    .door::before {
+      content: "";
+      position: absolute;
+      inset: 28px;
+      border: 4px solid #221208;
+      border-radius: 10px;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.7), 0 1px 1px rgba(255,210,165,0.12);
+      pointer-events: none;
+    }
+
+    .cabinet-doors.opened .door-left {
+      transform: translateX(-102%);
+    }
+    .cabinet-doors.opened .door-right {
+      transform: translateX(102%);
+    }
+
+    /* 中央黄铜密码锁装置 */
+    .lock-mechanism {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 60;
+      width: 300px;
+      max-width: 86%;
+      background: linear-gradient(145deg, #2e1b0f 0%, #170c06 100%);
+      border: 3px solid #b88c28;
+      border-radius: 16px;
+      padding: 26px 22px;
+      text-align: center;
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.95),
+        0 0 25px rgba(226, 184, 87, 0.2),
+        inset 0 1px 1px rgba(255, 230, 150, 0.35);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .cabinet-doors.opened .lock-mechanism {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.9);
+    }
+
+    .lock-icon {
+      font-size: 2.2rem;
+      margin-bottom: 8px;
+      filter: drop-shadow(0 3px 6px rgba(0,0,0,0.8));
+    }
+
+    .lock-title {
+      color: #f3d078;
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      margin-bottom: 16px;
+    }
+
+    .lock-input {
+      width: 100%;
+      background: #0e0703;
+      border: 1px solid #75531c;
+      color: #ffe7a3;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 1rem;
+      text-align: center;
+      letter-spacing: 2px;
+      outline: none;
+      margin-bottom: 14px;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.9);
+    }
+
+    .lock-input:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 10px rgba(226, 184, 87, 0.3);
+    }
+
+    .lock-error {
+      color: #f87171;
+      font-size: 0.8rem;
+      min-height: 18px;
+      margin-bottom: 8px;
+    }
+
+    @keyframes shakeLock {
+      0%, 100% { transform: translate(-50%, -50%); }
+      20%, 60% { transform: translate(-54%, -50%); }
+      40%, 80% { transform: translate(-46%, -50%); }
+    }
+    .shake {
+      animation: shakeLock 0.35s ease;
+    }
+
+    /* ==================== 柜内展示区（解锁后可见） ==================== */
+    .cabinet-content {
+      opacity: 0;
+      transition: opacity 0.5s ease 0.2s;
+    }
+    .cabinet-content.visible {
+      opacity: 1;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 18px;
+      border-bottom: 2px solid #1a0d05;
+      margin-bottom: 18px;
+    }
+
+    .plaque {
+      background: linear-gradient(135deg, #f0d078 0%, #b88c28 55%, #876212 100%);
+      color: #211403;
+      padding: 7px 20px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 2px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.65);
+      border: 1px solid #fae39c;
+    }
+
+    .actions { display: flex; gap: 10px; }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #e6c15c 0%, #b38922 100%);
+      color: #1f1303;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.5);
+    }
+    .btn-gold:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+    .btn-dark {
+      background: #211208;
+      color: var(--text-sub);
+      border: 1px solid #4d2e1b;
+    }
+    .btn-dark:hover { color: var(--text-main); border-color: var(--gold-dim); }
+
+    .nav-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .tab {
+      background: #1e1007;
+      color: var(--text-sub);
+      border: 1px solid #472a18;
+      padding: 7px 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .tab.active {
+      background: linear-gradient(180deg, #633a20 0%, #422513 100%);
+      color: #ffe28a;
+      border-color: var(--gold);
+      box-shadow: 0 0 14px rgba(226, 184, 87, 0.25);
+    }
+
+    .search {
+      background: #140a05;
+      border: 1px solid #4a2c19;
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: 8px;
+      width: 220px;
+      outline: none;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.8);
+    }
+    .search:focus { border-color: var(--gold); }
+
+    .interior {
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 210, 140, 0.07) 0%, transparent 70%),
+        #140b06;
+      border: 6px solid #0f0703;
+      border-radius: 10px;
+      box-shadow: inset 0 15px 35px rgba(0, 0, 0, 0.95);
+      padding: 28px 20px 6px;
+      min-height: 460px;
+    }
+
+    .shelf-unit {
+      position: relative;
+      margin-bottom: 40px;
+    }
+
+    .shelf-unit::before {
+      content: "";
+      position: absolute;
+      top: -22px;
+      left: 4%;
+      right: 4%;
+      height: 120px;
+      background: radial-gradient(ellipse at 50% 0%, rgba(255, 218, 150, 0.16) 0%, transparent 75%);
+      pointer-events: none;
+    }
+
+    .poster-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 24px;
+      padding: 0 18px;
+      position: relative;
+      z-index: 2;
+      align-items: end;
+    }
+
+    @media (max-width: 960px) {
+      .poster-row { grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    }
+    @media (max-width: 640px) {
+      .poster-row { grid-template-columns: repeat(2, 1fr); gap: 14px; padding: 0 8px; }
+    }
+
+    .wood-shelf {
+      height: 20px;
+      margin-top: -2px;
+      position: relative;
+      z-index: 1;
+      border-radius: 3px;
+      background: linear-gradient(
+        180deg,
+        #7a492b 0%,
+        #5e361e 26%,
+        #452512 30%,
+        #2e170a 88%,
+        #170a03 100%
+      );
+      box-shadow:
+        0 16px 24px rgba(0, 0, 0, 0.9),
+        0 4px 6px rgba(0, 0, 0, 0.95),
+        inset 0 1px 1px rgba(255, 215, 175, 0.3);
+    }
+
+    .poster-item {
+      cursor: pointer;
+      position: relative;
+      aspect-ratio: 2 / 3;
+      border-radius: 6px;
+      background: #1f120a;
+      border: 2px solid #4a2d1b;
+      overflow: hidden;
+      box-shadow:
+        0 10px 18px rgba(0, 0, 0, 0.92),
+        0 2px 4px rgba(0, 0, 0, 0.98);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+    }
+
+    .poster-item:hover {
+      transform: translateY(-8px) scale(1.03);
+      border-color: var(--gold);
+      box-shadow:
+        0 20px 32px rgba(0, 0, 0, 0.95),
+        0 0 18px rgba(226, 184, 87, 0.28);
+    }
+
+    .poster-item::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(125deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 35%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .poster-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .poster-fallback {
+      width: 100%;
+      height: 100%;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: radial-gradient(circle at 50% 30%, #382012 0%, #170c06 100%);
+      color: #f3dec6;
+      font-weight: 700;
+      font-size: 1.05rem;
+      line-height: 1.5;
+    }
+
+    .poster-score {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(18, 10, 5, 0.85);
+      backdrop-filter: blur(4px);
+      color: #ffd25a;
+      border: 1px solid rgba(226, 184, 87, 0.6);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      z-index: 2;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.8);
+    }
+
+    .poster-caption {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 26px 10px 9px;
+      background: linear-gradient(180deg, transparent 0%, rgba(10, 5, 2, 0.92) 75%);
+      color: #fff6eb;
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 2;
+    }
+
+    .empty-tip {
+      text-align: center;
+      color: var(--text-sub);
+      padding: 90px 20px;
+    }
+
+    .mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .mask.open { display: flex; }
+
+    .detail-card {
+      background: linear-gradient(180deg, #2c190e 0%, #1c0f08 100%);
+      border: 2px solid #75482b;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 720px;
+      max-height: 88vh;
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.95);
+    }
+    @media (max-width: 640px) {
+      .detail-card { grid-template-columns: 1fr; max-width: 420px; overflow-y: auto; }
+    }
+
+    .detail-poster {
+      background: #120904;
+      width: 100%;
+      height: 100%;
+    }
+    @media (max-width: 640px) {
+      .detail-poster { aspect-ratio: 16 / 10; height: auto; }
+    }
+    .detail-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .detail-body {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      max-height: 88vh;
+    }
+    .detail-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .pill {
+      background: #3d2415;
+      color: #f3d078;
+      border: 1px solid #6b4126;
+      padding: 2px 9px;
+      border-radius: 4px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .detail-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #fff5e8;
+      margin-bottom: 12px;
+    }
+    .detail-review {
+      font-size: 0.93rem;
+      color: #e2d1c1;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      flex: 1;
+      margin-bottom: 18px;
+    }
+    .detail-review img {
+      display: block;
+      max-width: 100%;
+      border-radius: 8px;
+      margin: 12px 0;
+      border: 1px solid #59351f;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+    }
+    .detail-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .form-box {
+      background: #29170c;
+      border: 2px solid #6b4127;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+    }
+    .form-box h2 { color: #f3d078; margin-bottom: 15px; font-size: 1.15rem; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.83rem; color: var(--text-sub); margin-bottom: 5px; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      background: #140a05;
+      border: 1px solid #59351f;
+      color: var(--text-main);
+      padding: 9px 11px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--gold); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .input-with-btn { display: flex; gap: 8px; }
+    .input-with-btn input { flex: 1; }
+    .review-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .btn-mini {
+      background: #3d2415;
+      color: #f3d078;
+      border: 1px solid #6b4126;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+    }
+    .btn-del { background: rgba(220, 38, 38, 0.2); color: #f87171; }
+  </style>
+</head>
+<body>
+
+<div class="cabinet">
+  <!-- 紧闭的双开木柜门 -->
+  <div class="cabinet-doors" id="cabinetDoors">
+    <div class="door door-left"></div>
+    <div class="door door-right"></div>
+    <div class="lock-mechanism" id="lockBox">
+      <div class="lock-icon">🔒</div>
+      <div class="lock-title">私人收藏木柜</div>
+      <input type="password" id="pwdInput" class="lock-input" placeholder="输入密码开启柜门" onkeydown="if(event.key==='Enter') unlockCabinet()" />
+      <div class="lock-error" id="lockError"></div>
+      <button class="btn-gold" style="width:100%; padding:10px;" onclick="unlockCabinet()">开启柜锁</button>
+    </div>
+  </div>
+
+  <!-- 柜内主体内容（解锁后展示） -->
+  <div class="cabinet-content" id="cabinetContent">
+    <div class="top-bar">
+      <div class="plaque">🪵 私人海报收藏柜</div>
+      <div class="actions">
+        <button class="btn-gold" onclick="openFormModal()">+ 摆入海报</button>
+        <button class="btn-dark" onclick="lockCabinet()">🔒 锁上柜门</button>
+      </div>
+    </div>
+
+    <div class="nav-bar">
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-cat="全部">全部展柜</button>
+        <button class="tab" data-cat="游戏">🎮 游戏</button>
+        <button class="tab" data-cat="角色">🎭 角色</button>
+        <button class="tab" data-cat="影视和动漫">🎬 影视和动漫</button>
+      </div>
+      <input type="text" id="searchInput" class="search" placeholder="搜索藏品..." oninput="renderCabinet()" />
+    </div>
+
+    <div class="interior" id="interior"></div>
+  </div>
+</div>
+
+<!-- 详情弹窗 -->
+<div class="mask" id="detailMask" onclick="if(event.target===this) closeDetail()">
+  <div class="detail-card" id="detailContent"></div>
+</div>
+
+<!-- 添加/编辑弹窗 -->
+<div class="mask" id="formMask" style="z-index: 200;" onclick="if(event.target===this) closeFormModal()">
+  <div class="form-box">
+    <h2 id="formTitle">摆入新海报</h2>
+    <input type="hidden" id="editId" />
+
+    <div class="row2">
+      <div class="field">
+        <label>所属分区 *</label>
+        <select id="fCategory">
+          <option value="游戏">🎮 游戏</option>
+          <option value="角色">🎭 角色</option>
+          <option value="影视和动漫">🎬 影视和动漫</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>个人评分 (0 - 10 分)</label>
+        <input type="number" id="fRating" step="0.1" min="0" max="10" placeholder="9.5" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>名称 *</label>
+      <input type="text" id="fTitle" placeholder="游戏名 / 角色名 / 番剧电影名" />
+    </div>
+
+    <div class="field">
+      <label>竖版海报封面（可贴链接，也可直接上传本地图片）</label>
+      <div class="input-with-btn">
+        <input type="text" id="fCover" placeholder="https://... 或点击右侧上传" />
+        <button type="button" class="btn-mini" onclick="document.getElementById('coverFileInput').click()">📁 上传封面</button>
+      </div>
+      <input type="file" id="coverFileInput" accept="image/*" style="display:none;" onchange="uploadCoverImage(this)" />
+    </div>
+
+    <div class="field">
+      <label>标签（如：已通关 / 本命 / 神作）</label>
+      <input type="text" id="fTag" placeholder="例如：已通关" />
+    </div>
+
+    <div class="field">
+      <div class="review-toolbar">
+        <label style="margin:0;">图文鉴赏 / 评语（支持多段文字与插图）</label>
+        <button type="button" class="btn-mini" onclick="document.getElementById('reviewImgInput').click()">🖼️ 插入截图/图片</button>
+      </div>
+      <input type="file" id="reviewImgInput" accept="image/*" style="display:none;" onchange="insertReviewImage(this)" />
+      <textarea id="fReview" rows="5" placeholder="写下你的评价，点击右上角「插入截图/图片」可在文中随时插入图片..."></textarea>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+      <button class="btn-dark" onclick="closeFormModal()">取消</button>
+      <button class="btn-gold" onclick="saveItem()">保存放入</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let allItems = [];
+  let currentCat = '全部';
+  let adminPassword = localStorage.getItem('cabinet_admin_pwd') || '';
+
+  // 自动给本地上传的 /uploads/... 图片拼上密码参数，确保后端鉴权通过
+  function authImgUrl(url) {
+    if (!url) return '';
+    if (url.startsWith('/uploads/')) {
+      return `${url}?pwd=${encodeURIComponent(adminPassword)}`;
+    }
+    return url;
+  }
+
+  // 页面加载时，如果之前已经开锁且缓存过密码，静默验证一次
+  window.addEventListener('DOMContentLoaded', async () => {
+    if (adminPassword) {
+      const ok = await verifyAndLoad(adminPassword, true);
+      if (!ok) {
+        adminPassword = '';
+        localStorage.removeItem('cabinet_admin_pwd');
+      }
+    }
+  });
+
+  async function unlockCabinet() {
+    const input = document.getElementById('pwdInput');
+    const pwd = input.value.trim();
+    if (!pwd) return;
+    await verifyAndLoad(pwd, false);
+  }
+
+  async function verifyAndLoad(pwd, silent) {
+    const errEl = document.getElementById('lockError');
+    const lockBox = document.getElementById('lockBox');
+    errEl.textContent = '';
+
+    try {
+      const res = await fetch('/api/items', {
+        headers: { 'x-admin-password': pwd }
+      });
+      if (!res.ok) {
+        if (!silent) {
+          errEl.textContent = '密码错误，柜锁未能打开';
+          lockBox.classList.remove('shake');
+          void lockBox.offsetWidth;
+          lockBox.classList.add('shake');
+        }
+        return false;
+      }
+
+      adminPassword = pwd;
+      localStorage.setItem('cabinet_admin_pwd', pwd);
+      allItems = await res.json();
+
+      document.body.classList.add('unlocked-mode');
+      document.getElementById('cabinetDoors').classList.add('opened');
+      document.getElementById('cabinetContent').classList.add('visible');
+      renderCabinet();
+      return true;
+    } catch (e) {
+      if (!silent) errEl.textContent = '连接服务器失败';
+      return false;
+    }
+  }
+
+  function lockCabinet() {
+    adminPassword = '';
+    allItems = [];
+    localStorage.removeItem('cabinet_admin_pwd');
+    document.getElementById('pwdInput').value = '';
+    document.getElementById('lockError').textContent = '';
+    document.getElementById('interior').innerHTML = '';
+    document.getElementById('cabinetContent').classList.remove('visible');
+    document.getElementById('cabinetDoors').classList.remove('opened');
+    document.body.classList.remove('unlocked-mode');
+  }
+
+  document.getElementById('tabs').addEventListener('click', (e) => {
+    if (!e.target.classList.contains('tab')) return;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    e.target.classList.add('active');
+    currentCat = e.target.dataset.cat;
+    renderCabinet();
+  });
+
+  window.addEventListener('resize', () => {
+    if (adminPassword) renderCabinet();
+  });
+
+  function getCols() {
+    if (window.innerWidth <= 640) return 2;
+    if (window.innerWidth <= 960) return 3;
+    return 4;
+  }
+
+  async function fetchItems() {
+    const res = await fetch('/api/items', {
+      headers: { 'x-admin-password': adminPassword }
+    });
+    if (res.ok) {
+      allItems = await res.json();
+      renderCabinet();
+    }
+  }
+
+  async function uploadImageFile(file) {
+    const formData = new FormData();
+    formData.append('image', file);
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'x-admin-password': adminPassword },
+      body: formData
+    });
+    if (!res.ok) throw new Error('上传失败');
+    const data = await res.json();
+    return data.url;
+  }
+
+  async function uploadCoverImage(input) {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      const url = await uploadImageFile(file);
+      document.getElementById('fCover').value = url;
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      input.value = '';
+    }
+  }
+
+  async function insertReviewImage(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const textarea = document.getElementById('fReview');
+    try {
+      const url = await uploadImageFile(file);
+      const tag = `\n[img:${url}]\n`;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      textarea.value = textarea.value.substring(0, start) + tag + textarea.value.substring(end);
+      textarea.focus();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      input.value = '';
+    }
+  }
+
+  function renderRichText(text) {
+    const safe = escapeHtml(text || '暂未填写评语');
+    return safe.replace(/\[img:([^\]]+)\]/g, (_, url) => {
+      return `<img src="${authImgUrl(url)}" alt="鉴赏插图" loading="lazy" />`;
+    });
+  }
+
+  function renderCabinet() {
+    const kw = document.getElementById('searchInput').value.trim().toLowerCase();
+    const box = document.getElementById('interior');
+
+    const filtered = allItems.filter(item => {
+      const matchCat = currentCat === '全部' || item.category === currentCat;
+      const matchKw = !kw ||
+        (item.title && item.title.toLowerCase().includes(kw)) ||
+        (item.review && item.review.toLowerCase().includes(kw)) ||
+        (item.tag && item.tag.toLowerCase().includes(kw));
+      return matchCat && matchKw;
+    });
+
+    if (filtered.length === 0) {
+      box.innerHTML = `<div class="empty-tip">这层木架还是空的，点击右上角「+ 摆入海报」添加收藏吧~</div>`;
+      return;
+    }
+
+    const cols = getCols();
+    const rows = [];
+    for (let i = 0; i < filtered.length; i += cols) {
+      rows.push(filtered.slice(i, i + cols));
+    }
+
+    box.innerHTML = rows.map(row => `
+      <div class="shelf-unit">
+        <div class="poster-row">
+          ${row.map(item => `
+            <div class="poster-item" onclick="openDetail(${item.id})">
+              ${item.rating > 0 ? `<div class="poster-score">★ ${Number(item.rating).toFixed(1)}</div>` : ''}
+              ${item.cover
+                ? `<img src="${escapeHtml(authImgUrl(item.cover))}" alt="${escapeHtml(item.title)}" loading="lazy" onerror="this.outerHTML='<div class=\\'poster-fallback\\'>${escapeHtml(item.title)}</div>'">`
+                : `<div class="poster-fallback">${escapeHtml(item.title)}</div>`
+              }
+              <div class="poster-caption">${escapeHtml(item.title)}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="wood-shelf"></div>
+      </div>
+    `).join('');
+  }
+
+  function openDetail(id) {
+    const item = allItems.find(i => i.id === id);
+    if (!item) return;
+
+    document.getElementById('detailContent').innerHTML = `
+      <div class="detail-poster">
+        ${item.cover
+          ? `<img src="${escapeHtml(authImgUrl(item.cover))}" alt="${escapeHtml(item.title)}">`
+          : `<div class="poster-fallback">${escapeHtml(item.title)}</div>`
+        }
+      </div>
+      <div class="detail-body">
+        <div class="detail-meta">
+          <span class="pill">${escapeHtml(item.category)}</span>
+          ${item.tag ? `<span class="pill">${escapeHtml(item.tag)}</span>` : ''}
+          ${item.rating > 0 ? `<span class="pill" style="color:#ffd25a;">★ ${Number(item.rating).toFixed(1)} 分</span>` : ''}
+        </div>
+        <div class="detail-title">${escapeHtml(item.title)}</div>
+        <div class="detail-review">${renderRichText(item.review)}</div>
+        <div class="detail-footer">
+          <span style="font-size:0.78rem; color:#8c735e;">收录于 ${escapeHtml(item.updatedAt || '')}</span>
+          <div style="display:flex; gap:8px;">
+            <button class="btn-gold" onclick="closeDetail(); editItem(${item.id})">编辑</button>
+            <button class="btn-del" onclick="deleteItem(${item.id})">移出</button>
+            <button class="btn-dark" onclick="closeDetail()">关闭</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('detailMask').classList.add('open');
+  }
+
+  function closeDetail() {
+    document.getElementById('detailMask').classList.remove('open');
+  }
+
+  function openFormModal(item = null) {
+    document.getElementById('formTitle').textContent = item ? '修改藏品图文' : '摆入新藏品';
+    document.getElementById('editId').value = item ? item.id : '';
+    document.getElementById('fCategory').value = item ? item.category : (currentCat !== '全部' ? currentCat : '游戏');
+    document.getElementById('fTitle').value = item ? item.title : '';
+    document.getElementById('fCover').value = item ? item.cover : '';
+    document.getElementById('fTag').value = item ? item.tag : '';
+    document.getElementById('fRating').value = item && item.rating ? item.rating : '';
+    document.getElementById('fReview').value = item ? item.review : '';
+    document.getElementById('formMask').classList.add('open');
+  }
+
+  function closeFormModal() {
+    document.getElementById('formMask').classList.remove('open');
+  }
+
+  function editItem(id) {
+    const item = allItems.find(i => i.id === id);
+    if (item) openFormModal(item);
+  }
+
+  async function saveItem() {
+    const id = document.getElementById('editId').value;
+    const payload = {
+      category: document.getElementById('fCategory').value,
+      title: document.getElementById('fTitle').value.trim(),
+      cover: document.getElementById('fCover').value.trim(),
+      tag: document.getElementById('fTag').value.trim(),
+      rating: document.getElementById('fRating').value,
+      review: document.getElementById('fReview').value.trim()
+    };
+    if (!payload.title) return alert('请填写名称！');
+
+    const url = id ? `/api/items/${id}` : '/api/items';
+    const method = id ? 'PUT' : 'POST';
+
+    const res = await fetch(url, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-password': adminPassword
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.ok) {
+      closeFormModal();
+      fetchItems();
+    } else {
+      alert('保存失败，请检查密码是否过期');
+    }
+  }
+
+  async function deleteItem(id) {
+    if (!confirm('确定要移出这件藏品吗？')) return;
+    const res = await fetch(`/api/items/${id}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-password': adminPassword }
+    });
+    if (res.ok) {
+      closeDetail();
+      fetchItems();
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+</script>
+</body>
+</html>

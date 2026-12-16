@@ -1,0 +1,215 @@
+﻿const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const multer = require('multer');
+
+const app = express();
+const PORT = 3006;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '123456';
+const DATA_FILE = path.join(__dirname, 'cabinet.json');
+const UPLOAD_DIR = path.join(__dirname, 'public', 'uploads');
+
+if (!fs.existsSync(UPLOAD_DIR)) {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+}
+
+// 配置图片上传存储
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, UPLOAD_DIR),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname) || '.jpg';
+    cb(null, Date.now() + '-' + Math.round(Math.random() * 1e5) + ext);
+  }
+});
+const upload = multer({ storage, limits: { fileSize: 15 * 1024 * 1024 } }); // 单张最大 15MB
+
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+if (!fs.existsSync(DATA_FILE)) {
+  const initialData = [
+    {
+      id: 1,
+      category: '游戏',
+      title: '黎明杀机 (Dead by Daylight)',
+      cover: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/381210/header.jpg',
+      tag: 'PC / 联机对抗',
+      rating: 9.0,
+      review: '人类与杀手的心理博弈，虽然经常血压拉满但还是忍不住开下一把。',
+      updatedAt: new Date().toISOString().split('T')[0]
+    }
+  ];
+  fs.writeFileSync(DATA_FILE, JSON.stringify(initialData, null, 2), 'utf8');
+}
+
+function readItems() {
+  try {
+    return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+  } catch (e) {
+    return [];
+  }
+}
+
+function writeItems(data) {
+  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+}
+
+function checkAuth(req, res, next) {
+  const pwd = req.headers['x-admin-password'];
+  if (pwd !== ADMIN_PASSWORD) {
+    return res.status(401).json({ error: '管理密码错误！' });
+  }
+  next();
+}
+
+// 图片上传接口（封面海报 + 评语插图通用）
+app.post('/api/upload', checkAuth, upload.single('image'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: '未接收到图片文件' });
+  res.json({ url: `/uploads/${req.file.filename}` });
+});
+
+// 获取所有藏品
+app.get('/api/items', (req, res) => {
+  res.json(readItems());
+});
+
+// 验证密码
+app.post('/api/auth', checkAuth, (req, res) => {
+  res.json({ ok: true });
+});
+
+// 新增藏品
+app.post('/api/items', checkAuth, (req, res) => {
+  const items = readItems();
+  const newItem = {
+    id: Date.now(),
+    category: req.body.category || '游戏',
+    title: req.body.title || '未命名藏品',
+    cover: req.body.cover || '',
+    tag: req.body.tag || '',
+    rating: parseFloat(req.body.rating) || 0,
+    review: req.body.review || '',
+    updatedAt: new Date().toISOString().split('T')[0]
+  };
+  items.unshift(newItem);
+  writeItems(items);
+  res.json(newItem);
+});
+
+// 修改藏品
+app.put('/api/items/:id', checkAuth, (req, res) => {
+  const items = readItems();
+  const id = Number(req.params.id);
+  const index = items.findIndex(item => item.id === id);
+  if (index === -1) return res.status(404).json({ error: '未找到该条目' });
+
+  items[index] = {
+    ...items[index],
+    category: req.body.category,
+    title: req.body.title,
+    cover: req.body.cover,
+    tag: req.body.tag,
+    rating: parseFloat(req.body.rating) || 0,
+    review: req.body.review,
+    updatedAt: new Date().toISOString().split('T')[0]
+  };
+  writeItems(items);
+  res.json(items[index]);
+});
+
+// 删除藏品
+app.delete('/api/items/:id', checkAuth, (req, res) => {
+  let items = readItems();
+  const id = Number(req.params.id);
+  items = items.filter(item => item.id !== id);
+  writeItems(items);
+  res.json({ ok: true });
+});
+
+app.listen(PORT, '127.0.0.1', () => {
+  console.log(`Wood Cabinet running on http://127.0.0.1:${PORT}`); }); '@ \vert{} Set-Content -Encoding UTF8 server.js ```  ---  #### 第 3 步：更新前端 `public\index.html`（支持上传封面 + 评语区图文混排插图） 复制下面整段命令粘贴到终端按回车：  ```powershell @' <!DOCTYPE html> <html lang="zh-CN"> <head> <meta charset="UTF-8" /> <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <title>我的私人收藏展柜</title> <style> :root { --bg-dark: #0e0906; --wood-frame: #2b180c; --wood-inner: #180d07; --gold: #e2b857; --gold-dim: #9c7a2c; --text-main: #f7efe6; --text-sub: #c4b09d; }  * { box-sizing: border-box; margin: 0; padding: 0; }  body { background: radial-gradient(circle at 50\% 0\%, #24150c 0\%, #090604 85\%); color: var(--text-main); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; min-height: 100vh; padding: 24px 12px 60px; }  .cabinet { max-width: 1160px; margin: 0 auto; background: linear-gradient(180deg, #3c2212 0\%, #261409 100\%); border: 12px solid #1c0e06; border-radius: 18px; box-shadow: 0 30px 70px rgba(0, 0, 0, 0.9), inset 0 2px 3px rgba(255, 215, 170, 0.18), inset 0 0 40px rgba(0, 0, 0, 0.8); padding: 22px 22px 32px; }  .top-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; padding-bottom: 18px; border-bottom: 2px solid #1a0d05; margin-bottom: 18px; }  .plaque { background: linear-gradient(135deg, #f0d078 0\%, #b88c28 55\%, #876212 100\%); color: #211403; padding: 7px 20px; border-radius: 6px; font-weight: 800; font-size: 1.15rem; letter-spacing: 2px; box-shadow: 0 4px 12px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.65); border: 1px solid #fae39c; }  .actions { display: flex; gap: 10px; }  button { cursor: pointer; border: none; border-radius: 6px; padding: 8px 14px; font-size: 0.86rem; font-weight: 600; transition: all 0.2s ease; }  .btn-gold { background: linear-gradient(180deg, #e6c15c 0\%, #b38922 100\%); color: #1f1303; box-shadow: 0 3px 8px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.5); } .btn-gold:hover { filter: brightness(1.08); transform: translateY(-1px); }  .btn-dark { background: #211208; color: var(--text-sub); border: 1px solid #4d2e1b; } .btn-dark:hover { color: var(--text-main); border-color: var(--gold-dim); }  .nav-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }  .tabs { display: flex; flex-wrap: wrap; gap: 8px; }  .tab { background: #1e1007; color: var(--text-sub); border: 1px solid #472a18; padding: 7px 16px; border-radius: 8px; font-size: 0.9rem; } .tab.active { background: linear-gradient(180deg, #633a20 0\%, #422513 100\%); color: #ffe28a; border-color: var(--gold); box-shadow: 0 0 14px rgba(226, 184, 87, 0.25); }  .search { background: #140a05; border: 1px solid #4a2c19; color: var(--text-main); padding: 8px 14px; border-radius: 8px; width: 220px; outline: none; box-shadow: inset 0 2px 6px rgba(0,0,0,0.8); } .search:focus { border-color: var(--gold); }  .interior { background: radial-gradient(ellipse at 50\% 0\%, rgba(255, 210, 140, 0.07) 0\%, transparent 70\%), #140b06; border: 6px solid #0f0703; border-radius: 10px; box-shadow: inset 0 15px 35px rgba(0, 0, 0, 0.95); padding: 28px 20px 6px; min-height: 460px; }  .shelf-unit { position: relative; margin-bottom: 40px; }  .shelf-unit::before { content: ""; position: absolute; top: -22px; left: 4\%; right: 4\%; height: 120px; background: radial-gradient(ellipse at 50\% 0\%, rgba(255, 218, 150, 0.16) 0\%, transparent 75\%); pointer-events: none; }  .poster-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; padding: 0 18px; position: relative; z-index: 2; align-items: end; }  @media (max-width: 960px) { .poster-row { grid-template-columns: repeat(3, 1fr); gap: 18px; } } @media (max-width: 640px) { .poster-row { grid-template-columns: repeat(2, 1fr); gap: 14px; padding: 0 8px; } }  .wood-shelf { height: 20px; margin-top: -2px; position: relative; z-index: 1; border-radius: 3px; background: linear-gradient( 180deg, #7a492b 0\%, #5e361e 26\%, #452512 30\%, #2e170a 88\%, #170a03 100\% ); box-shadow: 0 16px 24px rgba(0, 0, 0, 0.9), 0 4px 6px rgba(0, 0, 0, 0.95), inset 0 1px 1px rgba(255, 215, 175, 0.3); }  .poster-item { cursor: pointer; position: relative; aspect-ratio: 2 / 3; border-radius: 6px; background: #1f120a; border: 2px solid #4a2d1b; overflow: hidden; box-shadow: 0 10px 18px rgba(0, 0, 0, 0.92), 0 2px 4px rgba(0, 0, 0, 0.98); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease; }  .poster-item:hover { transform: translateY(-8px) scale(1.03); border-color: var(--gold); box-shadow: 0 20px 32px rgba(0, 0, 0, 0.95), 0 0 18px rgba(226, 184, 87, 0.28); }  .poster-item::after { content: ""; position: absolute; inset: 0; background: linear-gradient(125deg, rgba(255,255,255,0.14) 0\%, rgba(255,255,255,0.03) 35\%, transparent 60\%); pointer-events: none; }  .poster-item img { width: 100\%; height: 100\%; object-fit: cover; display: block; }  .poster-fallback { width: 100\%; height: 100\%; padding: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: radial-gradient(circle at 50\% 30\%, #382012 0\%, #170c06 100\%); color: #f3dec6; font-weight: 700; font-size: 1.05rem; line-height: 1.5; }  .poster-score { position: absolute; top: 8px; right: 8px; background: rgba(18, 10, 5, 0.85); backdrop-filter: blur(4px); color: #ffd25a; border: 1px solid rgba(226, 184, 87, 0.6); padding: 2px 7px; border-radius: 4px; font-size: 0.78rem; font-weight: 800; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,0.8); }  .poster-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 10px 9px; background: linear-gradient(180deg, transparent 0\%, rgba(10, 5, 2, 0.92) 75\%); color: #fff6eb; font-size: 0.88rem; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 2; }  .empty-tip { text-align: center; color: var(--text-sub); padding: 90px 20px; }  .mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82); backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; } .mask.open { display: flex; }  /* 详情弹窗（支持长文与多图滚动） */ .detail-card { background: linear-gradient(180deg, #2c190e 0\%, #1c0f08 100\%); border: 2px solid #75482b; border-radius: 14px; width: 100\%; max-width: 720px; max-height: 88vh; display: grid; grid-template-columns: 240px 1fr; overflow: hidden; box-shadow: 0 25px 60px rgba(0,0,0,0.95); } @media (max-width: 640px) { .detail-card { grid-template-columns: 1fr; max-width: 420px; overflow-y: auto; } }  .detail-poster { background: #120904; width: 100\%; height: 100\%; } @media (max-width: 640px) { .detail-poster { aspect-ratio: 16 / 10; height: auto; } } .detail-poster img { width: 100\%; height: 100\%; object-fit: cover; display: block; }  .detail-body { padding: 22px; display: flex; flex-direction: column; overflow-y: auto; max-height: 88vh; } .detail-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; } .pill { background: #3d2415; color: #f3d078; border: 1px solid #6b4126; padding: 2px 9px; border-radius: 4px; font-size: 0.76rem; font-weight: 600; } .detail-title { font-size: 1.35rem; font-weight: 800; color: #fff5e8; margin-bottom: 12px; } .detail-review { font-size: 0.93rem; color: #e2d1c1; line-height: 1.7; white-space: pre-wrap; flex: 1; margin-bottom: 18px; } .detail-review img { display: block; max-width: 100\%; border-radius: 8px; margin: 12px 0; border: 1px solid #59351f; box-shadow: 0 4px 12px rgba(0,0,0,0.6); } .detail-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); }  /* 编辑表单弹窗 */ .form-box { background: #29170c; border: 2px solid #6b4127; border-radius: 12px; width: 100\%; max-width: 500px; max-height: 90vh; overflow-y: auto; padding: 22px; } .form-box h2 { color: #f3d078; margin-bottom: 15px; font-size: 1.15rem; } .field { margin-bottom: 12px; } .field label { display: block; font-size: 0.83rem; color: var(--text-sub); margin-bottom: 5px; } .field input, .field select, .field textarea { width: 100\%; background: #140a05; border: 1px solid #59351f; color: var(--text-main); padding: 9px 11px; border-radius: 6px; font-size: 0.9rem; outline: none; } .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--gold); } .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .input-with-btn { display: flex; gap: 8px; } .input-with-btn input { flex: 1; } .review-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; } .btn-mini { background: #3d2415; color: #f3d078; border: 1px solid #6b4126; padding: 4px 10px; font-size: 0.78rem; } .btn-del { background: rgba(220, 38, 38, 0.2); color: #f87171; } </style> </head> <body>  <div class="cabinet"> <div class="top-bar"> <div class="plaque">🪵 私人海报收藏柜</div> <div class="actions"> <button id="addBtn" class="btn-gold" style="display:none;" onclick="openFormModal()">+ 摆入海报</button> <button id="authBtn" class="btn-dark" onclick="toggleAuth()">管理柜锁</button> </div> </div>  <div class="nav-bar"> <div class="tabs" id="tabs"> <button class="tab active" data-cat="全部">全部展柜</button> <button class="tab" data-cat="游戏">🎮 游戏</button> <button class="tab" data-cat="角色">🎭 角色</button> <button class="tab" data-cat="影视和动漫">🎬 影视和动漫</button> </div> <input type="text" id="searchInput" class="search" placeholder="搜索藏品..." oninput="renderCabinet()" /> </div>  <div class="interior" id="interior"></div> </div>  <!-- 详情弹窗 --> <div class="mask" id="detailMask" onclick="if(event.target===this) closeDetail()"> <div class="detail-card" id="detailContent"></div> </div>  <!-- 添加/编辑弹窗 --> <div class="mask" id="formMask" style="z-index: 200;" onclick="if(event.target===this) closeFormModal()"> <div class="form-box"> <h2 id="formTitle">摆入新海报</h2> <input type="hidden" id="editId" />  <div class="row2"> <div class="field"> <label>所属分区 *</label> <select id="fCategory"> <option value="游戏">🎮 游戏</option> <option value="角色">🎭 角色</option> <option value="影视和动漫">🎬 影视和动漫</option> </select> </div> <div class="field"> <label>个人评分 (0 - 10 分)</label> <input type="number" id="fRating" step="0.1" min="0" max="10" placeholder="9.5" /> </div> </div>  <div class="field"> <label>名称 *</label> <input type="text" id="fTitle" placeholder="游戏名 / 角色名 / 番剧电影名" /> </div>  <div class="field"> <label>竖版海报封面（可贴链接，也可直接上传本地图片）</label> <div class="input-with-btn"> <input type="text" id="fCover" placeholder="https://... 或点击右侧上传" /> <button type="button" class="btn-mini" onclick="document.getElementById('coverFileInput').click()">📁 上传封面</button> </div> <input type="file" id="coverFileInput" accept="image/*" style="display:none;" onchange="uploadCoverImage(this)" /> </div>  <div class="field"> <label>标签（如：已通关 / 本命 / 神作）</label> <input type="text" id="fTag" placeholder="例如：已通关" /> </div>  <div class="field"> <div class="review-toolbar"> <label style="margin:0;">图文鉴赏 / 评语（支持多段文字与插图）</label> <button type="button" class="btn-mini" onclick="document.getElementById('reviewImgInput').click()">🖼️ 插入截图/图片</button> </div> <input type="file" id="reviewImgInput" accept="image/*" style="display:none;" onchange="insertReviewImage(this)" /> <textarea id="fReview" rows="5" placeholder="写下你的评价，点击右上角「插入截图/图片」可在文中随时插入图片..."></textarea> </div>  <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;"> <button class="btn-dark" onclick="closeFormModal()">取消</button> <button class="btn-gold" onclick="saveItem()">保存放入</button> </div> </div> </div>  <script> let allItems = []; let currentCat = '全部'; let adminPassword = localStorage.getItem('cabinet_admin_pwd') \vert{}\vert{} '';  if (adminPassword) { document.getElementById('addBtn').style.display = 'inline-block'; document.getElementById('authBtn').textContent = '锁上木柜'; }  document.getElementById('tabs').addEventListener('click', (e) => { if (!e.target.classList.contains('tab')) return; document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); e.target.classList.add('active'); currentCat = e.target.dataset.cat; renderCabinet(); });  window.addEventListener('resize', renderCabinet);  function getCols() { if (window.innerWidth <= 640) return 2; if (window.innerWidth <= 960) return 3; return 4; }  async function fetchItems() { const res = await fetch('/api/items'); allItems = await res.json(); renderCabinet(); }  // 通用图片上传函数 async function uploadImageFile(file) { const formData = new FormData(); formData.append('image', file); const res = await fetch('/api/upload', { method: 'POST', headers: { 'x-admin-password': adminPassword }, body: formData }); if (!res.ok) throw new Error('上传失败，请检查管理密码'); const data = await res.json(); return data.url; }  // 上传封面海报 async function uploadCoverImage(input) { const file = input.files[0]; if (!file) return; try { const url = await uploadImageFile(file); document.getElementById('fCover').value = url; } catch (err) { alert(err.message); } finally { input.value = ''; } }  // 在评语光标处插入图片标记 [img:/uploads/xxx.jpg] async function insertReviewImage(input) { const file = input.files[0]; if (!file) return; const textarea = document.getElementById('fReview'); try { const url = await uploadImageFile(file); const tag = `\n[img:${url}]\n`;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      textarea.value = textarea.value.substring(0, start) + tag + textarea.value.substring(end);
+      textarea.focus();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      input.value = '';
+    }
+  }
+
+  // 把文本中的 [img:url] 渲染为真正的图片标签，同时防止 HTML 注入
+  function renderRichText(text) {
+    const safe = escapeHtml(text || '暂未填写评语');
+    return safe.replace(/\[img:([^\]]+)\]/g, (_, url) => {
+      return `<img src="${url}" alt="鉴赏插图" loading="lazy" />`;
+    });
+  }
+
+  function renderCabinet() {
+    const kw = document.getElementById('searchInput').value.trim().toLowerCase();
+    const box = document.getElementById('interior');
+
+    const filtered = allItems.filter(item => {
+      const matchCat = currentCat === '全部' || item.category === currentCat;
+      const matchKw = !kw ||
+        (item.title && item.title.toLowerCase().includes(kw)) ||
+        (item.review && item.review.toLowerCase().includes(kw)) ||
+        (item.tag && item.tag.toLowerCase().includes(kw));
+      return matchCat && matchKw;
+    });
+
+    if (filtered.length === 0) {
+      box.innerHTML = `<div class="empty-tip">这层木架还是空的，解锁木柜后点击「+ 摆入海报」添加收藏吧~</div>`;
+      return;
+    }
+
+    const cols = getCols();
+    const rows = [];
+    for (let i = 0; i < filtered.length; i += cols) {
+      rows.push(filtered.slice(i, i + cols));
+    }
+
+    box.innerHTML = rows.map(row => `
+      <div class="shelf-unit">
+        <div class="poster-row">
+          ${row.map(item => `
+            <div class="poster-item" onclick="openDetail(${item.id})">
+              ${item.rating > 0 ? `<div class="poster-score">★ ${Number(item.rating).toFixed(1)}</div>` : ''}
+              ${item.cover
+                ? `<img src="${escapeHtml(item.cover)}" alt="${escapeHtml(item.title)}" loading="lazy" onerror="this.outerHTML='<div class=\\'poster-fallback\\'>${escapeHtml(item.title)}</div>'">`
+                : `<div class="poster-fallback">${escapeHtml(item.title)}</div>`
+              }
+              <div class="poster-caption">${escapeHtml(item.title)}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="wood-shelf"></div>
+      </div>
+    `).join('');
+  }
+
+  function openDetail(id) {
+    const item = allItems.find(i => i.id === id);
+    if (!item) return;
+    const isAdmin = Boolean(adminPassword);
+
+    document.getElementById('detailContent').innerHTML = `
+      <div class="detail-poster">
+        ${item.cover
+          ? `<img src="${escapeHtml(item.cover)}" alt="${escapeHtml(item.title)}">`
+          : `<div class="poster-fallback">${escapeHtml(item.title)}</div>`
+        }
+      </div>
+      <div class="detail-body">
+        <div class="detail-meta">
+          <span class="pill">${escapeHtml(item.category)}</span>${item.tag ? `<span class="pill">${escapeHtml(item.tag)}</span>` : ''}
+          ${item.rating > 0 ? `<span class="pill" style="color:#ffd25a;">★ ${Number(item.rating).toFixed(1)} 分</span>` : ''}
+        </div>
+        <div class="detail-title">${escapeHtml(item.title
+v@'
+node_modules/
+cabinet.json
+public/uploads/*
+!public/uploads/.gitkeep
